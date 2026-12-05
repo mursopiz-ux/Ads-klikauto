@@ -1,17 +1,24 @@
 import { useState } from 'react';
+import type { User as FirebaseUser } from 'firebase/auth';
 import {
   AlertTriangle,
   Bell,
   CheckCircle2,
+  Cloud,
+  CloudOff,
   Download,
   FileText,
   Lock,
+  LogIn,
+  LogOut,
   Palette,
   RotateCcw,
   Save,
   Sliders,
   Smartphone,
   User,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import {
   OFFICIAL_TEST_AD_UNITS,
@@ -19,6 +26,7 @@ import {
   validateAdUnitId,
   validateAppId,
 } from '../../ads/adConfig';
+import type { CloudSyncStatus } from '../../store/usePublisherStore';
 import { MATERIAL_SKINS } from '../../theme/skins';
 import type {
   AdSdkConfig,
@@ -33,6 +41,15 @@ interface SettingsViewProps {
   profile: UserProfile;
   adConfig: AdSdkConfig;
   notifications: NotificationPreferences;
+  firebaseUser: FirebaseUser | null;
+  authLoading: boolean;
+  authError: string | null;
+  isOnline: boolean;
+  syncStatus: CloudSyncStatus;
+  lastSyncedAt: string | null;
+  pendingCount: number;
+  onLogin: () => void;
+  onLogout: () => void;
   onUpdateProfile: (patch: Partial<UserProfile>) => void;
   onSelectSkin: (skin: AppSkinId) => void;
   onToggleTheme: () => void;
@@ -40,12 +57,22 @@ interface SettingsViewProps {
   onResetAdDefaults: () => void;
   onUpdateNotifications: (patch: Partial<NotificationPreferences>) => void;
   onResetDemoStats: () => void;
+  onOpenApkDeploy: () => void;
 }
 
 export function SettingsView({
   profile,
   adConfig,
   notifications,
+  firebaseUser,
+  authLoading,
+  authError,
+  isOnline,
+  syncStatus,
+  lastSyncedAt,
+  pendingCount,
+  onLogin,
+  onLogout,
   onUpdateProfile,
   onSelectSkin,
   onToggleTheme,
@@ -53,6 +80,7 @@ export function SettingsView({
   onResetAdDefaults,
   onUpdateNotifications,
   onResetDemoStats,
+  onOpenApkDeploy,
 }: SettingsViewProps) {
   const [nameInput, setNameInput] = useState(profile.name);
   const [emailInput, setEmailInput] = useState(profile.email);
@@ -164,8 +192,98 @@ export function SettingsView({
           Pengaturan Aplikasi
         </h1>
         <p className="text-sm text-[var(--md-on-surface-variant)]">
-          Atur desain skin kekinian, ekspor proyek APK Android, konfigurasi Ad Unit ID, notifikasi, privasi, dan kebijakan.
+          Atur akun Cloud Firestore, desain skin kekinian, ekspor proyek APK Android, konfigurasi Ad Unit ID, notifikasi, privasi, dan kebijakan.
         </p>
+      </section>
+
+      {/* Akun & Sinkronisasi Cloud (Firebase Auth + Cloud Firestore) */}
+      <section className="rounded-3xl border border-[var(--md-outline)] bg-[var(--md-surface-container-high)] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            {firebaseUser && isOnline ? (
+              <Cloud className="w-5 h-5 text-[var(--md-primary)]" aria-hidden="true" />
+            ) : (
+              <CloudOff className="w-5 h-5 text-[var(--md-on-surface-variant)]" aria-hidden="true" />
+            )}
+            <div>
+              <h2 className="text-base font-semibold text-[var(--md-on-surface)]">
+                Akun & Sinkronisasi Cloud (Firebase)
+              </h2>
+              <p className="text-xs text-[var(--md-on-surface-variant)]">
+                Simpan statistik tayangan, target, dan pengaturan publisher secara real-time di Cloud Firestore dengan sinkronisasi otomatis saat kembali online.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs font-semibold">
+            {isOnline ? (
+              <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                <Wifi className="w-4 h-4" aria-hidden="true" />
+                <span>Online</span>
+              </span>
+            ) : (
+              <span className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                <WifiOff className="w-4 h-4" aria-hidden="true" />
+                <span>Offline ({pendingCount} antrean)</span>
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-[var(--md-outline)] bg-[var(--md-surface)]/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1 min-w-0">
+            <div className="text-sm font-semibold text-[var(--md-on-surface)] truncate">
+              {firebaseUser
+                ? `Masuk sebagai ${firebaseUser.displayName || firebaseUser.email}`
+                : 'Belum terhubung ke akun Cloud'}
+            </div>
+            <div className="text-xs text-[var(--md-on-surface-variant)]">
+              {firebaseUser ? (
+                <>
+                  {firebaseUser.email} · Status:{' '}
+                  {!isOnline || syncStatus === 'queued-offline'
+                    ? 'Menunggu koneksi untuk sinkronisasi otomatis'
+                    : syncStatus === 'syncing'
+                      ? 'Menyinkronkan...'
+                      : 'Tersinkronisasi Real-time'}
+                  {lastSyncedAt
+                    ? ` (${new Date(lastSyncedAt).toLocaleTimeString('id-ID')})`
+                    : ''}
+                </>
+              ) : (
+                'Saat ini data disimpan aman di perangkat. Masuk dengan Google untuk sinkronisasi lintas perangkat.'
+              )}
+            </div>
+          </div>
+
+          {firebaseUser ? (
+            <button
+              type="button"
+              disabled={authLoading}
+              onClick={onLogout}
+              className="min-h-[44px] px-4 py-2 rounded-xl border border-[var(--md-outline)] bg-[var(--md-surface-container-high)] text-sm font-semibold text-[var(--md-on-surface)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center justify-center gap-2 shrink-0 disabled:opacity-60"
+            >
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+              <span>{authLoading ? 'Memproses...' : 'Keluar Akun'}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={authLoading || !isOnline}
+              onClick={onLogin}
+              className="min-h-[44px] px-4 py-2 rounded-xl btn-skin-gradient text-sm font-semibold transition-opacity hover:opacity-95 flex items-center justify-center gap-2 shrink-0 disabled:opacity-50"
+            >
+              <LogIn className="w-4 h-4" aria-hidden="true" />
+              <span>{authLoading ? 'Menghubungkan...' : 'Masuk dengan Google'}</span>
+            </button>
+          )}
+        </div>
+
+        {authError && (
+          <div className="rounded-xl bg-rose-50 dark:bg-rose-950/30 p-3 text-xs text-rose-800 dark:text-rose-200">
+            {authError}
+          </div>
+        )}
       </section>
 
       {/* Skin Kekinian & Paket APK Android */}
@@ -248,6 +366,13 @@ export function SettingsView({
               <span>{exportingZip ? 'Menyiapkan...' : 'Unduh Proyek APK (.zip)'}</span>
             </button>
           </div>
+          <button
+            type="button"
+            onClick={onOpenApkDeploy}
+            className="w-full min-h-[40px] px-3 rounded-xl text-xs font-semibold text-[var(--md-primary)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
+          >
+            Buka Panduan Build & Deploy APK (GitHub Actions / TWA)
+          </button>
         </section>
       </div>
 

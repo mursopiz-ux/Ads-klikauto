@@ -5,6 +5,7 @@ import { RewardedAdModal } from './components/ads/RewardedAdModal';
 import { ContentView } from './components/content/ContentView';
 import { DashboardView } from './components/dashboard/DashboardView';
 import { AppShell } from './components/layout/AppShell';
+import { ApkDeployModal } from './components/pwa/ApkDeployModal';
 import { SettingsView } from './components/settings/SettingsView';
 import { usePublisherStore } from './store/usePublisherStore';
 import type { AppTab, Article } from './types/publisher';
@@ -19,6 +20,7 @@ interface RewardModalState {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
+  const [apkDeployOpen, setApkDeployOpen] = useState<boolean>(false);
   const [rewardModal, setRewardModal] = useState<RewardModalState>({
     open: false,
     placement: 'dashboard_voluntary_support',
@@ -32,6 +34,15 @@ export default function App() {
     metrics,
     profile,
     notifications,
+    firebaseUser,
+    authLoading,
+    authError,
+    isOnline,
+    syncStatus,
+    lastSyncedAt,
+    pendingCount,
+    loginWithGoogle,
+    logout,
     recordBannerImpression,
     recordRewardedCompletion,
     setImpressionTarget,
@@ -80,6 +91,13 @@ export default function App() {
       onSelectSkin={setSkin}
       testMode={adConfig.testMode}
       sdkEnabled={adConfig.sdkEnabled}
+      isOnline={isOnline}
+      syncStatus={syncStatus}
+      pendingCount={pendingCount}
+      firebaseUser={firebaseUser}
+      authLoading={authLoading}
+      onLogin={loginWithGoogle}
+      onLogout={logout}
     >
       {/* Global Target Achieved Toast when user is outside Dashboard */}
       {activeTab !== 'dashboard' &&
@@ -123,11 +141,19 @@ export default function App() {
           metrics={metrics}
           adConfig={adConfig}
           profile={profile}
+          isOnline={isOnline}
+          syncStatus={syncStatus}
+          lastSyncedAt={lastSyncedAt}
+          pendingCount={pendingCount}
+          firebaseUser={firebaseUser}
+          authLoading={authLoading}
+          onLogin={loginWithGoogle}
           onNavigate={setActiveTab}
           onSelectSkin={setSkin}
           onSelectTarget={setImpressionTarget}
           onDismissTargetNotification={dismissTargetNotification}
           onTriggerRewardedTest={openGeneralRewarded}
+          onOpenApkDeploy={() => setApkDeployOpen(true)}
         />
       )}
 
@@ -158,6 +184,15 @@ export default function App() {
           profile={profile}
           adConfig={adConfig}
           notifications={notifications}
+          firebaseUser={firebaseUser}
+          authLoading={authLoading}
+          authError={authError}
+          isOnline={isOnline}
+          syncStatus={syncStatus}
+          lastSyncedAt={lastSyncedAt}
+          pendingCount={pendingCount}
+          onLogin={loginWithGoogle}
+          onLogout={logout}
           onUpdateProfile={updateProfile}
           onSelectSkin={setSkin}
           onToggleTheme={toggleTheme}
@@ -165,8 +200,16 @@ export default function App() {
           onResetAdDefaults={resetAdConfigToTestDefaults}
           onUpdateNotifications={updateNotifications}
           onResetDemoStats={resetDemoMetrics}
+          onOpenApkDeploy={() => setApkDeployOpen(true)}
         />
       )}
+
+      <ApkDeployModal
+        open={apkDeployOpen}
+        adConfig={adConfig}
+        profile={profile}
+        onClose={() => setApkDeployOpen(false)}
+      />
 
       <RewardedAdModal
         open={rewardModal.open}

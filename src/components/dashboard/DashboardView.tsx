@@ -1,16 +1,23 @@
 import { useState } from 'react';
+import type { User as FirebaseUser } from 'firebase/auth';
 import {
   ArrowRight,
   BookOpen,
+  Cloud,
+  CloudOff,
   DollarSign,
   Download,
   Eye,
+  LogIn,
   Palette,
   PlayCircle,
   ShieldCheck,
   Users,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import { AD_REVENUE_RATES_USD } from '../../ads/adConfig';
+import type { CloudSyncStatus } from '../../store/usePublisherStore';
 import { MATERIAL_SKINS } from '../../theme/skins';
 import type {
   AdSdkConfig,
@@ -20,7 +27,6 @@ import type {
   TargetImpressionOption,
   UserProfile,
 } from '../../types/publisher';
-import { exportAndroidStudioProjectZip } from '../../utils/androidProjectExporter';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 import { TargetImpressionCard } from './TargetImpressionCard';
 
@@ -28,11 +34,19 @@ interface DashboardViewProps {
   metrics: PublisherMetrics;
   adConfig: AdSdkConfig;
   profile: UserProfile;
+  isOnline: boolean;
+  syncStatus: CloudSyncStatus;
+  lastSyncedAt: string | null;
+  pendingCount: number;
+  firebaseUser: FirebaseUser | null;
+  authLoading: boolean;
+  onLogin: () => void;
   onNavigate: (tab: AppTab) => void;
   onSelectSkin: (skin: AppSkinId) => void;
   onSelectTarget: (target: TargetImpressionOption) => void;
   onDismissTargetNotification: () => void;
   onTriggerRewardedTest: () => void;
+  onOpenApkDeploy: () => void;
 }
 
 function formatIdr(usd: number): string {
@@ -48,16 +62,23 @@ export function DashboardView({
   metrics,
   adConfig,
   profile,
+  isOnline,
+  syncStatus,
+  lastSyncedAt,
+  pendingCount,
+  firebaseUser,
+  authLoading,
+  onLogin,
   onNavigate,
   onSelectSkin,
   onSelectTarget,
   onDismissTargetNotification,
   onTriggerRewardedTest,
+  onOpenApkDeploy,
 }: DashboardViewProps) {
   const [selectedDayIndex, setSelectedDayIndex] = useState<number>(
     metrics.dailyHistory.length - 1
   );
-  const [exportingZip, setExportingZip] = useState(false);
 
   const totalImpressions = metrics.bannerImpressions + metrics.rewardedCompletions;
   const dailyImpressions =
@@ -69,15 +90,6 @@ export function DashboardView({
   const selectedDay =
     metrics.dailyHistory[selectedDayIndex] ??
     metrics.dailyHistory[metrics.dailyHistory.length - 1];
-
-  const handleExportAndroidZip = async () => {
-    setExportingZip(true);
-    try {
-      await exportAndroidStudioProjectZip(adConfig, profile);
-    } finally {
-      setExportingZip(false);
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -156,12 +168,11 @@ export function DashboardView({
           <PWAInstallButton variant="compact" />
           <button
             type="button"
-            disabled={exportingZip}
-            onClick={handleExportAndroidZip}
-            className="min-h-[44px] px-3.5 rounded-full border border-[var(--md-outline)] bg-[var(--md-surface-container-high)] text-xs font-semibold text-[var(--md-on-surface)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
+            onClick={onOpenApkDeploy}
+            className="min-h-[44px] px-3.5 rounded-full border border-[var(--md-outline)] bg-[var(--md-surface-container-high)] text-xs font-semibold text-[var(--md-on-surface)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center gap-1.5 whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{exportingZip ? 'Menyiapkan...' : 'Unduh Proyek APK (.zip)'}</span>
+            <span>Download & Deploy APK</span>
           </button>
         </div>
       </section>
@@ -201,7 +212,7 @@ export function DashboardView({
               {totalImpressions.toLocaleString('id-ID')}
             </div>
             <p className="text-xs text-[var(--md-on-surface-variant)] mt-1 tabular-nums">
-              {dailyImpressions.toLocaleString('id-ID')} hari ini ·{' '}
+              Hari ini: {dailyImpressions.toLocaleString('id-ID')} ·{' '}
               {metrics.bannerImpressions.toLocaleString('id-ID')} banner ·{' '}
               {metrics.rewardedCompletions.toLocaleString('id-ID')} rewarded
             </p>
@@ -224,7 +235,7 @@ export function DashboardView({
         </article>
       </section>
 
-      {/* Main Analytics + SDK Readiness Split */}
+      {/* Main Analytics + Connection & SDK Status Split */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
         {/* 7-Day Interactive Bar Chart */}
         <div className="lg:col-span-2 rounded-3xl border border-[var(--md-outline)] bg-[var(--md-surface-container-high)] p-5 flex flex-col justify-between space-y-5">
@@ -298,33 +309,64 @@ export function DashboardView({
           )}
         </div>
 
-        {/* Compliance & SDK Summary */}
+        {/* Connection, Cloud Sync & Ad Integration Status */}
         <div className="rounded-3xl border border-[var(--md-outline)] bg-[var(--md-surface-container)] p-5 flex flex-col justify-between space-y-5">
           <div className="space-y-3">
             <div className="flex items-center gap-2.5 text-[var(--md-on-surface)]">
               <ShieldCheck className="w-5 h-5 text-[var(--md-primary)] shrink-0" />
-              <h2 className="text-base font-semibold">Status Kepatuhan Iklan</h2>
+              <h2 className="text-base font-semibold">Status Koneksi & Integrasi</h2>
             </div>
 
             <div className="divide-y divide-[var(--md-outline)] text-sm">
               <div className="py-2.5 flex items-center justify-between gap-2">
-                <span className="text-[var(--md-on-surface-variant)]">SDK Iklan</span>
-                <span className="font-medium text-[var(--md-on-surface)]">
-                  {adConfig.sdkEnabled ? 'Aktif' : 'Nonaktif (Mode Aman)'}
+                <span className="text-[var(--md-on-surface-variant)]">Status Koneksi</span>
+                <span
+                  className={`font-medium flex items-center gap-1.5 ${
+                    isOnline
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-amber-600 dark:text-amber-400'
+                  }`}
+                >
+                  {isOnline ? (
+                    <Wifi className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <WifiOff className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{isOnline ? 'Online (Wi-Fi / Seluler)' : 'Offline'}</span>
                 </span>
               </div>
+
               <div className="py-2.5 flex items-center justify-between gap-2">
-                <span className="text-[var(--md-on-surface-variant)]">Mode Pengujian</span>
-                <span className="font-medium text-[var(--md-on-surface)]">
-                  {adConfig.testMode ? 'Test Mode Resmi' : 'Unit Kustom'}
+                <span className="text-[var(--md-on-surface-variant)]">Database Cloud</span>
+                <span className="font-medium text-[var(--md-on-surface)] flex items-center gap-1.5 text-right">
+                  {firebaseUser ? (
+                    <Cloud className="w-4 h-4 text-[var(--md-primary)] shrink-0" aria-hidden="true" />
+                  ) : (
+                    <CloudOff className="w-4 h-4 text-[var(--md-on-surface-variant)] shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    {!firebaseUser
+                      ? 'Mode Lokal'
+                      : !isOnline || syncStatus === 'queued-offline'
+                        ? `Antrean Offline (${pendingCount})`
+                        : syncStatus === 'syncing'
+                          ? 'Menyinkronkan...'
+                          : 'Tersinkron Real-time'}
+                  </span>
                 </span>
               </div>
+
               <div className="py-2.5 flex items-center justify-between gap-2">
-                <span className="text-[var(--md-on-surface-variant)]">Pemicu Rewarded</span>
+                <span className="text-[var(--md-on-surface-variant)]">Integrasi Iklan</span>
                 <span className="font-medium text-[var(--md-on-surface)]">
-                  Sukarela
+                  {adConfig.sdkEnabled
+                    ? adConfig.testMode
+                      ? 'SDK Aktif · Test Ads Resmi'
+                      : 'SDK Aktif · Unit Kustom'
+                    : 'SDK Nonaktif'}
                 </span>
               </div>
+
               <div className="py-2.5 flex items-center justify-between gap-2">
                 <span className="text-[var(--md-on-surface-variant)]">Artikel Dibaca</span>
                 <span className="font-medium tabular-nums text-[var(--md-on-surface)]">
@@ -332,28 +374,57 @@ export function DashboardView({
                 </span>
               </div>
             </div>
+
+            {lastSyncedAt && firebaseUser && (
+              <p className="text-[11px] text-[var(--md-on-surface-variant)] tabular-nums">
+                Sinkronisasi terakhir:{' '}
+                {new Date(lastSyncedAt).toLocaleTimeString('id-ID', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                })}
+              </p>
+            )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('settings')}
-            className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-[var(--md-surface-container-high)] border border-[var(--md-outline)] text-sm font-medium text-[var(--md-on-surface)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center justify-between"
-          >
-            <span>Kelola Ad Unit & APK</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <div className="space-y-2">
+            {!firebaseUser && (
+              <button
+                type="button"
+                disabled={authLoading || !isOnline}
+                onClick={onLogin}
+                className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] text-sm font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {authLoading
+                    ? 'Menghubungkan Akun...'
+                    : 'Hubungkan Cloud Firestore (Google)'}
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => onNavigate('settings')}
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-[var(--md-surface-container-high)] border border-[var(--md-outline)] text-sm font-medium text-[var(--md-on-surface)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors flex items-center justify-between"
+            >
+              <span>Kelola Ad Unit, Cloud & APK</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* Recent Ethical Ad Events Table */}
+      {/* Recent Ethical Ad Events & Activity History */}
       <section className="rounded-3xl border border-[var(--md-outline)] bg-[var(--md-surface-container-high)] p-5 space-y-4">
         <div className="flex items-center justify-between gap-4">
           <div>
             <h2 className="text-base font-semibold text-[var(--md-on-surface)]">
-              Riwayat Tayangan SDK Hari Ini
+              Riwayat Aktivitas & Tayangan SDK
             </h2>
             <p className="text-xs text-[var(--md-on-surface-variant)]">
-              Hanya mencatat interaksi sah dari SDK jaringan iklan resmi tanpa klik otomatis atau manipulasi.
+              Mencatat interaksi sah dari SDK jaringan iklan resmi tanpa klik otomatis atau manipulasi.
             </p>
           </div>
           <button
@@ -390,7 +461,7 @@ export function DashboardView({
                 {metrics.recentEvents.slice(0, 5).map((ev) => (
                   <tr key={ev.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
                     <td className="py-3 pr-4 font-medium text-[var(--md-on-surface)] whitespace-nowrap">
-                      {ev.format === 'banner' ? 'Banner Ad' : 'Rewarded Ad'}
+                      {ev.format === 'rewarded' ? 'Rewarded Ad' : 'Banner Ad'}
                     </td>
                     <td className="py-3 pr-4 text-[var(--md-on-surface-variant)] whitespace-nowrap">
                       {ev.placement}

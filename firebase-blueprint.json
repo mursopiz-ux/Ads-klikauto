@@ -1,0 +1,254 @@
+{
+  "entities": {
+    "PublisherPrivateProfile": {
+      "title": "PublisherPrivateProfile",
+      "description": "Private publisher profile and notification preferences isolated per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "publicationName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "maxLength": 10
+        },
+        "skin": {
+          "type": "string",
+          "enum": ["obsidian", "cobalt", "emerald", "amber", "indigo"],
+          "maxLength": 20
+        },
+        "notifyNewArticles": {
+          "type": "boolean"
+        },
+        "notifyDailyRevenue": {
+          "type": "boolean"
+        },
+        "notifyAdPolicy": {
+          "type": "boolean"
+        },
+        "notifyTargetReached": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "email",
+        "publicationName",
+        "role",
+        "theme",
+        "skin",
+        "notifyNewArticles",
+        "notifyDailyRevenue",
+        "notifyAdPolicy",
+        "notifyTargetReached",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublisherStats": {
+      "title": "PublisherStats",
+      "description": "Real-time synced ad impressions, target impression settings, and SDK configuration for a publisher.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "activeTarget": {
+          "type": "number",
+          "enum": [50, 100, 500, 1000]
+        },
+        "lastNotifiedTarget": {
+          "type": "number",
+          "enum": [0, 50, 100, 500, 1000]
+        },
+        "activeDateKey": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20,
+          "pattern": "^[0-9\\-]+$"
+        },
+        "dailyBannerImpressions": {
+          "type": "number"
+        },
+        "dailyRewardedCompletions": {
+          "type": "number"
+        },
+        "totalBannerImpressions": {
+          "type": "number"
+        },
+        "totalRewardedCompletions": {
+          "type": "number"
+        },
+        "estimatedRevenueUsd": {
+          "type": "number"
+        },
+        "sdkEnabled": {
+          "type": "boolean"
+        },
+        "testMode": {
+          "type": "boolean"
+        },
+        "personalizedAds": {
+          "type": "boolean"
+        },
+        "appId": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 64,
+          "pattern": "^ca-app-pub-\\d{16}~\\d{10}$"
+        },
+        "bannerUnitId": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 64,
+          "pattern": "^ca-app-pub-\\d{16}/\\d{10}$"
+        },
+        "rewardedUnitId": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 64,
+          "pattern": "^ca-app-pub-\\d{16}/\\d{10}$"
+        },
+        "readArticleIds": {
+          "type": "array"
+        },
+        "unlockedArticleIds": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "activeTarget",
+        "lastNotifiedTarget",
+        "activeDateKey",
+        "dailyBannerImpressions",
+        "dailyRewardedCompletions",
+        "totalBannerImpressions",
+        "totalRewardedCompletions",
+        "estimatedRevenueUsd",
+        "sdkEnabled",
+        "testMode",
+        "personalizedAds",
+        "appId",
+        "bannerUnitId",
+        "rewardedUnitId",
+        "readArticleIds",
+        "unlockedArticleIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdImpressionLog": {
+      "title": "AdImpressionLog",
+      "description": "Immutable verified SDK ad impression record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "format": {
+          "type": "string",
+          "enum": ["banner", "rewarded"],
+          "maxLength": 16
+        },
+        "placement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "adUnitId": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 64,
+          "pattern": "^ca-app-pub-\\d{16}/\\d{10}$"
+        },
+        "isTestMode": {
+          "type": "boolean"
+        },
+        "estimatedRevenueUsd": {
+          "type": "number"
+        },
+        "verifiedByUser": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "format",
+        "placement",
+        "adUnitId",
+        "isTestMode",
+        "estimatedRevenueUsd",
+        "verifiedByUser",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/profile": {
+      "schema": { "$ref": "#/entities/PublisherPrivateProfile" },
+      "description": "Private user profile, skin preferences, and notification settings owned by userId."
+    },
+    "/users/{userId}/stats/current": {
+      "schema": { "$ref": "#/entities/PublisherStats" },
+      "description": "Synchronized publisher metrics, target impression progress, and ad SDK settings owned by userId."
+    },
+    "/users/{userId}/impressionLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdImpressionLog" },
+      "description": "Append-only subcollection of SDK-verified impression events owned by userId."
+    }
+  }
+}

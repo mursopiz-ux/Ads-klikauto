@@ -1,12 +1,20 @@
 import type { ReactNode } from 'react';
+import type { User as FirebaseUser } from 'firebase/auth';
 import {
   BarChart3,
   BookOpen,
+  Cloud,
+  CloudOff,
+  LogIn,
+  LogOut,
   Megaphone,
   Moon,
   Settings,
   Sun,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
+import type { CloudSyncStatus } from '../../store/usePublisherStore';
 import { MATERIAL_SKINS } from '../../theme/skins';
 import type { AppSkinId, AppTab, UserProfile } from '../../types/publisher';
 import { OfflineIndicator } from '../pwa/OfflineIndicator';
@@ -20,6 +28,13 @@ interface AppShellProps {
   onSelectSkin: (skin: AppSkinId) => void;
   testMode: boolean;
   sdkEnabled: boolean;
+  isOnline: boolean;
+  syncStatus: CloudSyncStatus;
+  pendingCount: number;
+  firebaseUser: FirebaseUser | null;
+  authLoading: boolean;
+  onLogin: () => void;
+  onLogout: () => void;
   children: ReactNode;
 }
 
@@ -34,6 +49,22 @@ const NAV_ITEMS: Array<{
   { id: 'settings', label: 'Pengaturan', icon: Settings },
 ];
 
+function getSyncLabel(syncStatus: CloudSyncStatus, isOnline: boolean): string {
+  if (!isOnline) return 'Offline · Antrean Lokal';
+  switch (syncStatus) {
+    case 'synced':
+      return 'Cloud Tersinkron';
+    case 'syncing':
+      return 'Menyinkronkan...';
+    case 'queued-offline':
+      return 'Menunggu Sinkronisasi';
+    case 'error':
+      return 'Gangguan Sinkronisasi';
+    default:
+      return 'Mode Lokal';
+  }
+}
+
 export function AppShell({
   activeTab,
   onSelectTab,
@@ -42,12 +73,21 @@ export function AppShell({
   onSelectSkin,
   testMode,
   sdkEnabled,
+  isOnline,
+  syncStatus,
+  pendingCount,
+  firebaseUser,
+  authLoading,
+  onLogin,
+  onLogout,
   children,
 }: AppShellProps) {
+  const syncLabel = getSyncLabel(syncStatus, isOnline);
+
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-[var(--md-surface)] text-[var(--md-on-surface)]">
       {/* Desktop / Tablet Material Design 3 Navigation Rail / Drawer */}
-      <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-[var(--md-outline)] bg-[var(--md-surface-container)]/75 px-4 py-5">
+      <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 border-r border-[var(--md-outline)] bg-[var(--md-surface-container)]/75 px-4 py-5 overflow-y-auto">
         <div className="px-3 pb-5">
           <span className="font-display text-lg font-bold tracking-tight text-[var(--md-on-surface)] whitespace-nowrap">
             Smart Publisher
@@ -76,7 +116,7 @@ export function AppShell({
           })}
         </nav>
 
-        {/* Quick Material You Skin Switcher & Android Install */}
+        {/* Quick Material You Skin Switcher, Connection, Cloud & Android Install */}
         <div className="pt-4 mt-4 border-t border-[var(--md-outline)] space-y-4 px-2">
           <div className="space-y-2">
             <div className="text-xs font-medium text-[var(--md-on-surface-variant)]">
@@ -107,6 +147,55 @@ export function AppShell({
           </div>
 
           <PWAInstallButton variant="card" />
+
+          {/* Connection & Cloud Sync Status */}
+          <div className="rounded-2xl border border-[var(--md-outline)] bg-[var(--md-surface)]/60 p-3 space-y-2 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-semibold text-[var(--md-on-surface)]">
+                {isOnline ? (
+                  <Wifi className="w-3.5 h-3.5 text-emerald-500 shrink-0" aria-hidden="true" />
+                ) : (
+                  <WifiOff className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-hidden="true" />
+                )}
+                <span>{isOnline ? 'Online' : 'Offline'}</span>
+              </span>
+              <span className="text-[var(--md-on-surface-variant)] flex items-center gap-1 truncate">
+                {firebaseUser && isOnline ? (
+                  <Cloud className="w-3.5 h-3.5 text-[var(--md-primary)] shrink-0" aria-hidden="true" />
+                ) : (
+                  <CloudOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span className="truncate">{syncLabel}</span>
+              </span>
+            </div>
+
+            {firebaseUser ? (
+              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--md-outline)]">
+                <span className="truncate text-[11px] text-[var(--md-on-surface-variant)]">
+                  {firebaseUser.email}
+                </span>
+                <button
+                  type="button"
+                  disabled={authLoading}
+                  onClick={onLogout}
+                  className="text-[11px] font-semibold text-[var(--md-primary)] hover:underline flex items-center gap-1 shrink-0 disabled:opacity-60"
+                >
+                  <LogOut className="w-3 h-3" aria-hidden="true" />
+                  <span>Keluar</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={authLoading || !isOnline}
+                onClick={onLogin}
+                className="w-full min-h-[36px] px-2.5 rounded-xl bg-[var(--md-primary-container)] text-[var(--md-on-primary-container)] text-xs font-semibold flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity disabled:opacity-50"
+              >
+                <LogIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{authLoading ? 'Menghubungkan...' : 'Masuk Google Cloud'}</span>
+              </button>
+            )}
+          </div>
 
           <div className="text-xs text-[var(--md-on-surface-variant)] space-y-0.5">
             <div className="font-medium text-[var(--md-on-surface)]">
@@ -142,9 +231,23 @@ export function AppShell({
       <div className="flex-1 md:pl-64 flex flex-col min-h-screen">
         {/* Top App Bar: Strict 3-zone contract */}
         <header className="sticky top-0 z-30 h-12 md:h-16 bg-[var(--md-surface)]/85 backdrop-blur-xl border-b border-[var(--md-outline)] px-4 md:px-8 flex items-center justify-between gap-8">
-          <span className="md:hidden font-display text-base font-bold tracking-tight text-[var(--md-on-surface)] whitespace-nowrap shrink-0">
-            Smart Publisher
-          </span>
+          <div className="md:hidden flex items-center gap-2 min-w-0">
+            <span className="font-display text-base font-bold tracking-tight text-[var(--md-on-surface)] whitespace-nowrap shrink-0">
+              Smart Publisher
+            </span>
+            <span
+              className={`text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 ${
+                isOnline ? 'text-emerald-500' : 'text-amber-500'
+              }`}
+            >
+              {isOnline ? (
+                <Wifi className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>{isOnline ? 'Online' : 'Offline'}</span>
+            </span>
+          </div>
 
           <div className="hidden md:flex items-center gap-6 text-sm font-medium text-[var(--md-on-surface-variant)]">
             {NAV_ITEMS.map((item) => (
@@ -231,7 +334,11 @@ export function AppShell({
         })}
       </nav>
 
-      <OfflineIndicator />
+      <OfflineIndicator
+        isOnline={isOnline}
+        syncStatus={syncStatus}
+        pendingCount={pendingCount}
+      />
     </div>
   );
 }

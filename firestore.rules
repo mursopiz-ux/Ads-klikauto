@@ -1,0 +1,211 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn() &&
+        request.auth.uid == userId &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isValidTheme(val) {
+      return val is string && val.size() <= 10 && val in ['light', 'dark'];
+    }
+
+    function isValidSkin(val) {
+      return val is string && val.size() <= 20 && val in ['obsidian', 'cobalt', 'emerald', 'amber', 'indigo'];
+    }
+
+    function isValidTarget(val) {
+      return val is number && val in [50, 100, 500, 1000];
+    }
+
+    function isValidLastNotifiedTarget(val) {
+      return val is number && val in [0, 50, 100, 500, 1000];
+    }
+
+    function isValidAppId(val) {
+      return val is string && val.size() >= 20 && val.size() <= 64 && val.matches('^ca-app-pub-[0-9]{16}~[0-9]{10}$');
+    }
+
+    function isValidAdUnitId(val) {
+      return val is string && val.size() >= 20 && val.size() <= 64 && val.matches('^ca-app-pub-[0-9]{16}/[0-9]{10}$');
+    }
+
+    function isValidBoundedStringList(arr) {
+      return arr is list &&
+        arr.size() <= 50 &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= 128));
+    }
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'name', 'email', 'publicationName', 'role',
+          'theme', 'skin', 'notifyNewArticles', 'notifyDailyRevenue',
+          'notifyAdPolicy', 'notifyTargetReached', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'name', 'email', 'publicationName', 'role',
+          'theme', 'skin', 'notifyNewArticles', 'notifyDailyRevenue',
+          'notifyAdPolicy', 'notifyTargetReached', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.publicationName is string && data.publicationName.size() >= 1 && data.publicationName.size() <= 120 &&
+        data.role is string && data.role.size() >= 1 && data.role.size() <= 80 &&
+        isValidTheme(data.theme) &&
+        isValidSkin(data.skin) &&
+        data.notifyNewArticles is bool &&
+        data.notifyDailyRevenue is bool &&
+        data.notifyAdPolicy is bool &&
+        data.notifyTargetReached is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStats(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'activeTarget', 'lastNotifiedTarget', 'activeDateKey',
+          'dailyBannerImpressions', 'dailyRewardedCompletions',
+          'totalBannerImpressions', 'totalRewardedCompletions',
+          'estimatedRevenueUsd', 'sdkEnabled', 'testMode', 'personalizedAds',
+          'appId', 'bannerUnitId', 'rewardedUnitId',
+          'readArticleIds', 'unlockedArticleIds', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'activeTarget', 'lastNotifiedTarget', 'activeDateKey',
+          'dailyBannerImpressions', 'dailyRewardedCompletions',
+          'totalBannerImpressions', 'totalRewardedCompletions',
+          'estimatedRevenueUsd', 'sdkEnabled', 'testMode', 'personalizedAds',
+          'appId', 'bannerUnitId', 'rewardedUnitId',
+          'readArticleIds', 'unlockedArticleIds', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid) &&
+        isValidTarget(data.activeTarget) &&
+        isValidLastNotifiedTarget(data.lastNotifiedTarget) &&
+        data.activeDateKey is string && data.activeDateKey.size() >= 8 && data.activeDateKey.size() <= 20 && data.activeDateKey.matches('^[0-9\\-]+$') &&
+        data.dailyBannerImpressions is number && data.dailyBannerImpressions >= 0 && data.dailyBannerImpressions <= 1000000 &&
+        data.dailyRewardedCompletions is number && data.dailyRewardedCompletions >= 0 && data.dailyRewardedCompletions <= 1000000 &&
+        data.totalBannerImpressions is number && data.totalBannerImpressions >= 0 && data.totalBannerImpressions <= 100000000 &&
+        data.totalRewardedCompletions is number && data.totalRewardedCompletions >= 0 && data.totalRewardedCompletions <= 100000000 &&
+        data.estimatedRevenueUsd is number && data.estimatedRevenueUsd >= 0 && data.estimatedRevenueUsd <= 1000000 &&
+        data.sdkEnabled is bool &&
+        data.testMode is bool &&
+        data.personalizedAds is bool &&
+        isValidAppId(data.appId) &&
+        isValidAdUnitId(data.bannerUnitId) &&
+        isValidAdUnitId(data.rewardedUnitId) &&
+        isValidBoundedStringList(data.readArticleIds) &&
+        isValidBoundedStringList(data.unlockedArticleIds) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidImpressionLog(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'format', 'placement', 'adUnitId',
+          'isTestMode', 'estimatedRevenueUsd', 'verifiedByUser', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'format', 'placement', 'adUnitId',
+          'isTestMode', 'estimatedRevenueUsd', 'verifiedByUser', 'createdAt'
+        ]) &&
+        data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid) &&
+        data.format is string && data.format.size() <= 16 && data.format in ['banner', 'rewarded'] &&
+        data.placement is string && data.placement.size() >= 1 && data.placement.size() <= 80 && data.placement.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidAdUnitId(data.adUnitId) &&
+        data.isTestMode is bool &&
+        data.estimatedRevenueUsd is number && data.estimatedRevenueUsd >= 0 && data.estimatedRevenueUsd <= 10 &&
+        data.verifiedByUser is bool && data.verifiedByUser == true &&
+        data.createdAt is timestamp;
+    }
+
+    match /users/{userId}/private/profile {
+      allow get: if isVerifiedOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'publicationName', 'role', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'skin', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['notifyNewArticles', 'notifyDailyRevenue', 'notifyAdPolicy', 'notifyTargetReached', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    match /users/{userId}/stats/current {
+      allow get: if isVerifiedOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidStats(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidStats(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'activeDateKey', 'dailyBannerImpressions', 'dailyRewardedCompletions',
+            'totalBannerImpressions', 'totalRewardedCompletions',
+            'estimatedRevenueUsd', 'lastNotifiedTarget', 'unlockedArticleIds', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['activeTarget', 'lastNotifiedTarget', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['readArticleIds', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'sdkEnabled', 'testMode', 'personalizedAds',
+            'appId', 'bannerUnitId', 'rewardedUnitId', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'activeTarget', 'lastNotifiedTarget', 'activeDateKey',
+            'dailyBannerImpressions', 'dailyRewardedCompletions',
+            'totalBannerImpressions', 'totalRewardedCompletions',
+            'estimatedRevenueUsd', 'readArticleIds', 'unlockedArticleIds', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+    }
+
+    match /users/{userId}/impressionLogs/{logId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(logId) && existing().uid == request.auth.uid;
+      allow list: if isVerifiedOwner(userId) && resource.data.uid == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(logId) &&
+        isValidImpressionLog(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
