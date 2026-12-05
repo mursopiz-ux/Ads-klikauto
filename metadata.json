@@ -1,0 +1,6 @@
+{
+  "name": "Smart Publisher",
+  "description": "Platform publisher Android berbasis Material Design 3 untuk pengelolaan konten, statistik pengguna, dan monetisasi iklan resmi yang etis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
